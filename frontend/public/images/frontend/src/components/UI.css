@@ -1,0 +1,323 @@
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background-color var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.btn:disabled {
+  opacity: 0.5;
+}
+.btn--primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.btn--primary:hover:not(:disabled) {
+  background: var(--primary-press);
+}
+.btn--secondary {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--text);
+}
+.btn--secondary:hover:not(:disabled) {
+  background: var(--raised);
+  border-color: var(--primary);
+}
+.btn--ghost {
+  background: transparent;
+  color: var(--muted);
+  padding: 0 12px;
+}
+.btn--ghost:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--raised);
+}
+/* on top of the hero photo: always light-on-dark, whatever the theme */
+.btn--solid {
+  background: #f4eedf;
+  color: #12281f;
+}
+.btn--solid:hover:not(:disabled) {
+  background: #fff;
+}
+.btn--glass {
+  background: rgb(255 255 255 / 0.14);
+  border-color: rgb(255 255 255 / 0.4);
+  color: #fff;
+  backdrop-filter: blur(6px);
+}
+.btn--glass:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.24);
+}
+
+.icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  transition: background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast);
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--raised);
+  color: var(--text);
+}
+.icon-btn:disabled {
+  opacity: 0.4;
+}
+.icon-btn.is-active {
+  color: var(--primary);
+}
+.icon-btn[aria-label*="favoris"].is-active svg,
+.icon-btn[aria-label*="Retirer"][aria-pressed="true"] svg {
+  animation: pop 320ms var(--ease);
+}
+/* visible circle 36px, tap target still 44px */
+.icon-btn--compact {
+  width: 36px;
+  height: 36px;
+}
+.icon-btn--compact::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.icon-btn--send {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.icon-btn--send:hover:not(:disabled) {
+  background: var(--primary-press);
+  color: var(--on-primary);
+}
+
+/* ---------- chips ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--t-fast), border-color var(--t-fast);
+}
+.chip:hover {
+  border-color: var(--primary);
+}
+.chip.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+  font-weight: 700;
+}
+.chip__count {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+/* ---------- photos ---------- */
+.photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo--ph {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: #fff;
+  font-size: 0.8125rem;
+  background-color: color-mix(in srgb, var(--ph) 72%, #0c2319);
+  background-image: var(--zellige-strong);
+  background-size: 56px;
+  background-position: center;
+}
+.photo--ph svg {
+  opacity: 0.92;
+}
+
+/* ---------- notice / empty / skeleton ---------- */
+.notice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+.notice--warn {
+  margin: 8px 12px;
+  color: var(--warn);
+}
+.notice--error {
+  color: var(--danger);
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px 20px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-lg);
+  text-align: center;
+}
+.empty__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--primary);
+}
+.empty h2 {
+  font: 600 1.5rem/1.15 var(--font-display);
+}
+.empty p {
+  max-width: 32ch;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.empty__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.skeletons {
+  display: grid;
+  gap: 10px;
+}
+.skeleton {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.skeleton span,
+.skeleton i {
+  background: linear-gradient(90deg, var(--raised) 25%, color-mix(in srgb, var(--raised) 60%, var(--text) 8%) 50%, var(--raised) 75%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+.skeleton span {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+}
+.skeleton div {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: 10px;
+}
+.skeleton i {
+  height: 12px;
+  border-radius: 6px;
+}
+.skeleton i:last-child {
+  width: 60%;
+}
+
+/* ---------- modal ---------- */
+.modal {
+  width: min(420px, calc(100% - 32px));
+  max-height: 86dvh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  overscroll-behavior: contain;
+}
+.modal::backdrop {
+  background: rgb(3 12 8 / 0.7);
+  backdrop-filter: blur(3px);
+}
+.modal__inner {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+.modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.modal h2 {
+  font: 600 1.75rem/1.1 var(--font-display);
+}
+.modal p {
+  color: var(--muted);
+}
+.modal input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  font-size: 1rem;
+}
+
+.crash {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 16px;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+.crash h1 {
+  font: 600 2rem/1.1 var(--font-display);
+}
+
+@keyframes pop {
+  40% {
+    transform: scale(1.3);
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
