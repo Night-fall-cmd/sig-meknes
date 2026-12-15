@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { useApp } from "../context.js";
 import { Button, Icon } from "../components/UI.jsx";
+import { categoryOf } from "../lib/places.js";
 import "./views.css";
 
 const FEATURES = [
@@ -16,6 +18,8 @@ const CONTACTS = [
 
 export default function Home() {
   const a = useApp();
+  const categoryCount = useMemo(() => new Set(a.places.map((p) => categoryOf(p.category))).size, [a.places]);
+
   return (
     <div className="view home">
       <header className="hero">
@@ -37,6 +41,19 @@ export default function Home() {
           </Button>
         </div>
       </header>
+
+      {!a.loading && !a.error && a.places.length ? (
+        <dl className="stats" aria-label="En chiffres">
+          <div className="stat">
+            <dt>Lieux à explorer</dt>
+            <dd>{a.places.length}</dd>
+          </div>
+          <div className="stat">
+            <dt>Catégories</dt>
+            <dd>{categoryCount}</dd>
+          </div>
+        </dl>
+      ) : null}
 
       <section aria-labelledby="home-features-title">
         <h2 className="section-title" id="home-features-title">
