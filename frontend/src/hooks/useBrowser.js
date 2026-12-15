@@ -40,12 +40,17 @@ export function useTheme() {
 
 /* ---------------- hash routing ----------------
    One screen, a few addressable states. Hashes (old names kept so shared links still work):
-   #explore  #route  #route?stops=1,2,3  #ai  #saved  #detail/<id>                      */
+   #home  #explore  #route  #route?stops=1,2,3  #ai  #saved  #detail/<id>
+   An empty hash (first visit) lands on #home; "#explore" and anything unrecognised fall back
+   to the places list, so old shared links keep working.                                     */
 function parse(hash) {
   const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
   const [head, ...rest] = path.split("/");
   const base = { raw: hash, placeId: null, shared: null };
   switch (head) {
+    case "":
+    case "home":
+      return { ...base, view: "home" };
     case "route":
       return { ...base, view: "route", shared: new URLSearchParams(query).get("stops") };
     case "ai":

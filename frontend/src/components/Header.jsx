@@ -6,7 +6,7 @@ const STAR = starPath(16, 16, 11.5);
 
 export function Brand({ onClick }) {
   return (
-    <a className="brand" href="#explore" onClick={onClick}>
+    <a className="brand" href="#home" onClick={onClick}>
       <svg className="brand__mark" viewBox="0 0 32 32" width="36" height="36" aria-hidden="true">
         <rect width="32" height="32" rx="10" className="brand__tile" />
         <path d={STAR} className="brand__star" />
