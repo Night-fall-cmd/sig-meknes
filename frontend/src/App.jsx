@@ -7,6 +7,7 @@ import Panel, { NavTabs } from "./components/Panel.jsx";
 import CategoryChips from "./components/CategoryChips.jsx";
 import { Button, Icon, Modal, Notice } from "./components/UI.jsx";
 import Home from "./views/Home.jsx";
+import Admin from "./views/Admin.jsx";
 import Discover from "./views/Discover.jsx";
 import PlaceDetail from "./views/PlaceDetail.jsx";
 import Itinerary from "./views/Itinerary.jsx";
@@ -21,7 +22,7 @@ import { ALL, categoryOf, distanceKm, filterPlaces, fitPoints, moveStop } from "
 import "./App.css";
 
 const MAX_STOPS = 25;
-const TITLES = { home: "Accueil", discover: "Découvrir", route: "Itinéraire", guide: "Guide IA", saved: "Favoris" };
+const TITLES = { home: "Accueil", discover: "Découvrir", route: "Itinéraire", guide: "Guide IA", saved: "Favoris", admin: "Administration" };
 const validIds = (v) => Array.isArray(v) && v.length <= 300 && v.every((x) => typeof x === "string");
 const validTrips = (v) =>
   Array.isArray(v) && v.every((t) => t && typeof t.id === "string" && typeof t.name === "string" && validIds(t.stopIds));
@@ -390,6 +391,7 @@ export default function App() {
   else if (view === "route") content = <Itinerary />;
   else if (view === "guide") content = <Guide />;
   else if (view === "saved") content = <Saved />;
+  else if (view === "admin") content = <Admin />;
   else content = <Discover />;
 
   return (

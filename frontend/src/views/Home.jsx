@@ -88,7 +88,12 @@ export default function Home() {
             </li>
           ))}
         </ul>
-        <p className="hint">Meknès Explorer · Projet SIG touristique de Meknès.</p>
+        <p className="hint">
+          Meknès Explorer · Projet SIG touristique de Meknès ·{" "}
+          <a className="link" href="#admin">
+            Administration
+          </a>
+        </p>
       </footer>
     </div>
   );
