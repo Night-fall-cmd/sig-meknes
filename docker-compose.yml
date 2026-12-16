@@ -38,6 +38,7 @@ services:
     depends_on:
       - backend
 
+  
   osrm:
     image: osrm/osrm-backend
     command: osrm-routed --algorithm mld /data/morocco-latest.osrm
@@ -45,6 +46,10 @@ services:
       - "5000:5000"
     volumes:
       - ./data/osrm:/data
+    restart: unless-stopped
+
+
+    
 
 volumes:
   pgdata:

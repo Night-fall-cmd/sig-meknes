@@ -22,3 +22,7 @@ data/*.zip
 .vscode/
 .idea/
 .DS_Store
+
+# Uploaded admin media
+backend/uploads/*
+!backend/uploads/.gitkeep

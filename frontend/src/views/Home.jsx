@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { API_BASE } from "../lib/api.js";
 import { useApp } from "../context.js";
 import { Button, Icon } from "../components/UI.jsx";
 import { categoryOf } from "../lib/places.js";
@@ -18,19 +19,27 @@ const CONTACTS = [
 
 export default function Home() {
   const a = useApp();
+  const [siteContent, setSiteContent] = useState({});
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/site-content`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((data) => { if (active) setSiteContent(data || {}); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const categoryCount = useMemo(() => new Set(a.places.map((p) => categoryOf(p.category))).size, [a.places]);
 
   return (
     <div className="view home">
       <header className="hero">
         <h1>
-          Meknès Explorer.
+          {siteContent.hero_title || "Meknès Explorer."}
           <br />
-          Toute la ville, une seule carte.
+          {siteContent.hero_subtitle || "Toute la ville, une seule carte."}
         </h1>
         <p>
-          Une plateforme SIG touristique pour découvrir Meknès : monuments, culture, restaurants et
-          hébergements, des balades sur mesure, et un guide IA pour répondre à vos questions.
+          {siteContent.hero_description || "Une plateforme SIG touristique pour découvrir Meknès : monuments, culture, restaurants et hébergements, des balades sur mesure, et un guide IA pour répondre à vos questions."}
         </p>
         <div className="hero__actions">
           <Button variant="solid" icon="compass" onClick={() => a.navigate("explore")}>
@@ -76,19 +85,22 @@ export default function Home() {
         <h2 className="section-title">Un problème, une question ?</h2>
         <p>Écrivez-nous, nous répondons dès que possible.</p>
         <ul className="home__contacts">
-          {CONTACTS.map((c) => (
-            <li key={c.email}>
-              <Icon name="info" size={16} />
-              <span>
-                {c.label} :{" "}
-                <a className="link" href={`mailto:${c.email}`}>
-                  {c.email}
-                </a>
-              </span>
-            </li>
-          ))}
+          {CONTACTS.map((c, index) => {
+            const email = index === 1 && siteContent.contact_email ? siteContent.contact_email : c.email;
+            return (
+              <li key={email}>
+                <Icon name="info" size={16} />
+                <span>
+                  {c.label} :{" "}
+                  <a className="link" href={`mailto:${email}`}>
+                    {email}
+                  </a>
+                </span>
+              </li>
+            );
+          })}
         </ul>
-        <p className="hint">Meknès Explorer · Projet SIG touristique de Meknès.</p>
+        <p className="hint">{siteContent.footer_text || "Meknès Explorer · Projet SIG touristique de Meknès."}</p>
       </footer>
     </div>
   );

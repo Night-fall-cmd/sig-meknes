@@ -1,15 +1,22 @@
+import base64
+import binascii
+import hashlib
+import hmac
 import json
 import os
 import re
 import secrets
 import time
 import unicodedata
+import uuid
+from pathlib import Path
 from typing import Literal
 
 import httpx
 import psycopg
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
@@ -29,13 +36,17 @@ LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "gemini").lower()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 CHAT_MOCK = os.environ.get("CHAT_MOCK") == "1"
+UPLOAD_DIR = Path(os.environ.get("ADMIN_UPLOAD_DIR", "uploads"))
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+ALLOWED_UPLOAD_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}
 
 TAGS = [
     {"name": "Sites", "description": "Lecture et export des sites touristiques (GeoJSON)."},
     {"name": "Recherche", "description": "Recherche par texte, tolérante aux accents et aux fautes."},
     {"name": "Itinéraire", "description": "Calcul d'itinéraire en voiture via OSRM."},
     {"name": "Chatbot", "description": "Guide virtuel : FAQ, puis Gemini ou Ollama avec le contexte des sites."},
-    {"name": "Administration", "description": "Ajout, modification et suppression de sites. Nécessite l'en-tête X-API-Key."},
+    {"name": "Administration", "description": "Ajout, modification et suppression de sites. Nécessite une session administrateur Bearer."},
     {"name": "Système", "description": "Vérification de l'état de l'API."},
 ]
 
@@ -46,6 +57,7 @@ app = FastAPI(
     openapi_tags=TAGS,
 )
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 
 # ---------------------------------------------------------------------------
@@ -136,12 +148,126 @@ class PoiIn(BaseModel):
     source: str | None = None
 
 
-def verifier_cle(x_api_key: str | None = Header(None, alias="X-API-Key")):
-    """Protège l'ajout, la modification et la suppression par une clé (ADMIN_KEY dans .env)."""
+ADMIN_SESSION_TTL_SECONDS = 8 * 60 * 60
+
+
+class AdminLoginIn(BaseModel):
+    key: str = Field(min_length=1, max_length=512)
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _issue_admin_token() -> str:
+    expires = int(time.time()) + ADMIN_SESSION_TTL_SECONDS
+    payload = _b64url(str(expires).encode("ascii"))
+    signature = _b64url(hmac.new(ADMIN_KEY.encode("utf-8"), payload.encode("ascii"), hashlib.sha256).digest())
+    return f"{payload}.{signature}"
+
+
+def _valid_admin_token(token: str) -> bool:
+    if not ADMIN_KEY or "." not in token:
+        return False
+    payload, supplied = token.split(".", 1)
+    expected = _b64url(hmac.new(ADMIN_KEY.encode("utf-8"), payload.encode("ascii"), hashlib.sha256).digest())
+    if not secrets.compare_digest(supplied, expected):
+        return False
+    try:
+        expires = int(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)).decode("ascii"))
+    except (ValueError, UnicodeDecodeError, binascii.Error):
+        return False
+    return int(time.time()) < expires
+
+
+@app.post("/admin/login", tags=["Administration"], summary="Ouvrir une session administrateur")
+def connexion_admin(credentials: AdminLoginIn):
+    if not ADMIN_KEY:
+        raise HTTPException(503, "L'accès administrateur n'est pas configuré sur le serveur.")
+    if not secrets.compare_digest(credentials.key, ADMIN_KEY):
+        raise HTTPException(401, "Identifiants administrateur invalides.")
+    return {"access_token": _issue_admin_token(), "token_type": "bearer", "expires_in": ADMIN_SESSION_TTL_SECONDS}
+
+
+def verifier_cle(authorization: str | None = Header(None, alias="Authorization")):
+    """Protège les opérations d'administration avec un jeton signé à durée limitée."""
     if not ADMIN_KEY:
         raise HTTPException(403, "Modifications désactivées : ADMIN_KEY n'est pas configurée.")
-    if not x_api_key or not secrets.compare_digest(x_api_key, ADMIN_KEY):
-        raise HTTPException(401, "Clé API invalide ou absente (en-tête X-API-Key).")
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token or not _valid_admin_token(token):
+        raise HTTPException(401, "Session administrateur invalide ou expirée.")
+
+
+@app.get("/admin/verify", tags=["Administration"], summary="Vérifier la session administrateur",
+         dependencies=[Depends(verifier_cle)])
+def verifier_admin():
+    return {"authenticated": True}
+
+
+class AdminContentIn(BaseModel):
+    hero_title: str = Field(default="Meknès Explorer.", max_length=200)
+    hero_subtitle: str = Field(default="Toute la ville, une seule carte.", max_length=300)
+    hero_description: str = Field(default="", max_length=2000)
+    contact_email: str = Field(default="", max_length=320)
+    footer_text: str = Field(default="", max_length=500)
+
+
+def assurer_table_contenu(conn):
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS admin_content (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            content JSONB NOT NULL DEFAULT '{}'::jsonb,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    """)
+
+
+@app.post("/admin/media", tags=["Administration"], summary="Téléverser une image",
+          dependencies=[Depends(verifier_cle)])
+async def televerser_media(request: Request):
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    extension = ALLOWED_UPLOAD_TYPES.get(content_type)
+    if not extension:
+        raise HTTPException(415, "Format non accepté. Utilisez JPG, PNG, WEBP ou GIF.")
+    contenu = await request.body()
+    if not contenu:
+        raise HTTPException(400, "Le fichier est vide.")
+    if len(contenu) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Image trop volumineuse (maximum 8 Mo).")
+    nom = f"{uuid.uuid4().hex}{extension}"
+    (UPLOAD_DIR / nom).write_bytes(contenu)
+    return {"url": f"/api/uploads/{nom}", "filename": nom}
+
+
+@app.get("/admin/content", tags=["Administration"], summary="Lire le contenu du site",
+         dependencies=[Depends(verifier_cle)])
+def lire_contenu_admin():
+    with connexion() as conn:
+        assurer_table_contenu(conn)
+        ligne = conn.execute("SELECT content FROM admin_content WHERE id = 1").fetchone()
+    return ligne["content"] if ligne else {}
+
+
+@app.get("/site-content", tags=["Sites"], summary="Lire le contenu public du site")
+def lire_contenu_public():
+    with connexion() as conn:
+        assurer_table_contenu(conn)
+        ligne = conn.execute("SELECT content FROM admin_content WHERE id = 1").fetchone()
+    return ligne["content"] if ligne else {}
+
+
+@app.put("/admin/content", tags=["Administration"], summary="Mettre à jour le contenu du site",
+         dependencies=[Depends(verifier_cle)])
+def modifier_contenu_admin(contenu: AdminContentIn):
+    donnees = contenu.model_dump()
+    with connexion() as conn:
+        assurer_table_contenu(conn)
+        conn.execute("""
+            INSERT INTO admin_content (id, content, updated_at)
+            VALUES (1, %s::jsonb, NOW())
+            ON CONFLICT (id) DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()
+        """, [json.dumps(donnees, ensure_ascii=False)])
+    return donnees
 
 
 def champs(p: PoiIn) -> list:

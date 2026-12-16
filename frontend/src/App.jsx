@@ -12,6 +12,7 @@ import PlaceDetail from "./views/PlaceDetail.jsx";
 import Itinerary from "./views/Itinerary.jsx";
 import Guide from "./views/Guide.jsx";
 import Saved from "./views/Saved.jsx";
+import Admin from "./views/Admin.jsx";
 import { usePlaces } from "./hooks/usePlaces.js";
 import { useStorage } from "./hooks/useStorage.js";
 import { useChat } from "./hooks/useChat.js";
@@ -21,7 +22,7 @@ import { ALL, categoryOf, distanceKm, filterPlaces, fitPoints, moveStop } from "
 import "./App.css";
 
 const MAX_STOPS = 25;
-const TITLES = { home: "Accueil", discover: "Découvrir", route: "Itinéraire", guide: "Guide IA", saved: "Favoris" };
+const TITLES = { admin: "Administration", home: "Accueil", discover: "Découvrir", route: "Itinéraire", guide: "Guide IA", saved: "Favoris" };
 const validIds = (v) => Array.isArray(v) && v.length <= 300 && v.every((x) => typeof x === "string");
 const validTrips = (v) =>
   Array.isArray(v) && v.every((t) => t && typeof t.id === "string" && typeof t.name === "string" && validIds(t.stopIds));
@@ -383,6 +384,11 @@ export default function App() {
     chat, askGuide, share, shareRoute, notify,
     openPlace, showOnMap, setHoverId, expandSheet,
   };
+
+  // Administration is a separate URL space and never appears in public navigation.
+  if (location.pathname === "/admin" || location.pathname.startsWith("/admin/")) {
+    return <Admin />;
+  }
 
   let content;
   if (placeId) content = <PlaceDetail />;
