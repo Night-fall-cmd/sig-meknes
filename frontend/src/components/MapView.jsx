@@ -437,7 +437,7 @@ export default function MapView({
         zoom={14}
         zoomControl={false}
         minZoom={7}
-        maxZoom={18}
+        maxZoom={21}
         className="map__canvas"
       >
 
@@ -448,7 +448,7 @@ export default function MapView({
           attribution={ATTRIBUTION}
           subdomains="abcd"
           maxNativeZoom={18}
-          maxZoom={18}
+          maxZoom={21}
           eventHandlers={{
             tileerror: () => setTileError(true),
             tileload: () => setTileError(false),
