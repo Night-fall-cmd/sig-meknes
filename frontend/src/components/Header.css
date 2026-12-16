@@ -18,6 +18,13 @@
   min-width: 44px;
   min-height: 44px;
 }
+.brand__logo {
+  display: block;
+  width: clamp(168px, 18vw, 196px);
+  height: 60px;
+  object-fit: contain;
+  object-position: left center;
+}
 .brand__tile {
   fill: var(--primary);
 }
@@ -89,13 +96,11 @@
   .lang {
     display: none;
   }
-  /* visually hidden but still the link's accessible name */
-  .brand__text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
+  .brand__logo {
+    width: clamp(138px, 36vw, 164px);
+    height: 52px;
   }
 }
+/* Theme-aware Meknes Explorer identity assets. */
+.brand__logo{width:clamp(190px,20vw,230px);height:64px;object-fit:contain;object-position:left center}
+@media(max-width:899px){.brand__logo{width:clamp(150px,38vw,180px);height:52px}}

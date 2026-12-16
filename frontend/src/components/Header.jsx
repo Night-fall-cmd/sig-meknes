@@ -1,21 +1,10 @@
-import { starPath } from "../lib/icons.js";
 import { IconButton, Icon } from "./UI.jsx";
 import "./Header.css";
 
-const STAR = starPath(16, 16, 11.5);
-
-export function Brand({ onClick }) {
+export function Brand({ onClick, theme }) {
   return (
     <a className="brand" href="#home" onClick={onClick}>
-      <svg className="brand__mark" viewBox="0 0 32 32" width="36" height="36" aria-hidden="true">
-        <rect width="32" height="32" rx="10" className="brand__tile" />
-        <path d={STAR} className="brand__star" />
-        <circle cx="16" cy="16" r="3.2" className="brand__eye" />
-      </svg>
-      <span className="brand__text">
-        <strong>Meknès Explorer</strong>
-        <small>La ville, autrement.</small>
-      </span>
+      <img className="brand__logo" src={theme === "dark" ? "/brand/meknes-explorer-dark.png" : "/brand/meknes-explorer-light.png"} alt="Meknès Explorer — GIS Tourism Platform" />
     </a>
   );
 }
@@ -23,7 +12,7 @@ export function Brand({ onClick }) {
 export default function Header({ theme, onToggleTheme, onLanguage, onHome, children }) {
   return (
     <header className="topbar">
-      <Brand onClick={onHome} />
+      <Brand onClick={onHome} theme={theme} />
       <div className="topbar__search">{children}</div>
       <div className="topbar__actions">
         <IconButton

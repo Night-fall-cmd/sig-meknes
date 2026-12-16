@@ -20,11 +20,12 @@ async function api(path, token, options = {}) {
   return response.json();
 }
 
-function AdminLogin({ onLogin, error, busy }) {
+function AdminLogin({ onLogin, error, busy, theme, onToggleTheme }) {
   const [key, setKey] = useState("");
   return <main className="admin-login">
     <div className="admin-login__card">
-      <div className="admin-mark"><Icon name="landmark" size={25}/></div>
+      <button className="admin-outline admin-login__theme" type="button" onClick={onToggleTheme}><Icon name={theme === "dark" ? "sun" : "moon"} size={16}/>{theme === "dark" ? "Mode clair" : "Mode sombre"}</button>
+      <img className="admin-login__logo" src={theme === "dark" ? "/brand/meknes-explorer-dark.png" : "/brand/meknes-explorer-light.png"} alt="Meknès Explorer — plateforme touristique SIG"/>
       <p className="admin-eyebrow">MEKNÈS EXPLORER · ESPACE PRIVÉ</p>
       <h1>Administration</h1>
       <p className="admin-muted">Accès réservé aux personnes autorisées. Utilisez votre identifiant administrateur.</p>
@@ -41,6 +42,7 @@ function AdminLogin({ onLogin, error, busy }) {
 
 export default function Admin({ onExit }) {
   const [token, setToken] = useState(() => sessionStorage.getItem("meknes:admin-session") || "");
+  const [theme, setTheme] = useState(() => localStorage.getItem("meknes:admin-theme") || "dark");
   const [loginError, setLoginError] = useState("");
   const [busy, setBusy] = useState(false);
   const [section, setSection] = useState("places");
@@ -84,6 +86,11 @@ export default function Admin({ onExit }) {
   const logout = () => { sessionStorage.removeItem("meknes:admin-session"); setToken(""); setPlaces([]); setSection("places"); setLoginError(""); };
 
   useEffect(() => { if (token) load(token); }, []);
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("meknes:admin-theme", theme);
+  }, [theme]);
+  const toggleTheme = () => setTheme(current => current === "dark" ? "light" : "dark");
   const categories = useMemo(()=>[...new Set(places.map(p=>p.categorie).filter(Boolean))].sort(),[places]);
   const filtered = useMemo(()=>places.filter(p=>(p.nom||"").toLowerCase().includes(search.toLowerCase()) || (p.categorie||"").toLowerCase().includes(search.toLowerCase())),[places,search]);
   const startNew = () => { setEditing("new"); setForm({...EMPTY}); setPhotoText(""); };
@@ -132,10 +139,10 @@ export default function Admin({ onExit }) {
     try { await api("/admin/content",token,{method:"PUT",body:JSON.stringify(content)}); setNotice("Contenu du site enregistré."); }
     catch(e){setError(e.message);} finally{setBusy(false);}
   };
-  if (!token) return <AdminLogin onLogin={login} error={loginError} busy={busy}/>;
+  if (!token) return <AdminLogin onLogin={login} error={loginError} busy={busy} theme={theme} onToggleTheme={toggleTheme}/>;
   return <div className="admin-shell">
     <aside className="admin-sidebar">
-      <a className="admin-brand" href="/"><span className="admin-brand__mark"><Icon name="landmark" size={22}/></span><span><b>Meknès</b><small>EXPLORER · ADMIN</small></span></a>
+      <a className="admin-brand" href="/"><img className="admin-brand__logo" src={theme === "dark" ? "/brand/meknes-explorer-mark-dark.png" : "/brand/meknes-explorer-mark.png"} alt="Meknès Explorer"/><span><b>Meknès</b><small>EXPLORER · ADMIN</small></span></a>
       <p className="admin-nav-label">GESTION DU SITE</p>
       {[
         ["places","pin","Lieux touristiques"],["content","list","Contenu du site"],["media","globe","Médiathèque"],["categories","list","Catégories"]
@@ -147,7 +154,7 @@ export default function Admin({ onExit }) {
       </div>
     </aside>
     <main className="admin-main">
-      <header className="admin-topbar"><div><p className="admin-eyebrow">ESPACE D’ADMINISTRATION</p><h1>{({places:"Lieux touristiques",content:"Contenu du site",media:"Médiathèque",categories:"Catégories"})[section]}</h1></div><button className="admin-outline" onClick={()=>load(token)}><Icon name="refresh" size={16}/> Actualiser</button></header>
+      <header className="admin-topbar"><div><p className="admin-eyebrow">ESPACE D’ADMINISTRATION</p><h1>{({places:"Lieux touristiques",content:"Contenu du site",media:"Médiathèque",categories:"Catégories"})[section]}</h1></div><div className="admin-topbar__actions"><button className="admin-outline admin-theme-toggle" onClick={toggleTheme} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}><Icon name={theme === "dark" ? "sun" : "moon"} size={17}/><span>{theme === "dark" ? "Mode clair" : "Mode sombre"}</span></button><button className="admin-outline" onClick={()=>load(token)}><Icon name="refresh" size={16}/> Actualiser</button></div></header>
       {error && <div className="admin-alert">{error}</div>}
       {notice && <div className="admin-notice">{notice}</div>}
       {loading ? <div className="admin-empty">Chargement des données…</div> : <>
