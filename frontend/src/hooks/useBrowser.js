@@ -40,7 +40,7 @@ export function useTheme() {
 
 /* ---------------- hash routing ----------------
    One screen, a few addressable states. Hashes (old names kept so shared links still work):
-   #home  #explore  #route  #route?stops=1,2,3  #ai  #saved  #detail/<id>  #admin
+   #home  #explore  #route  #route?stops=1,2,3  #ai  #saved  #detail/<id>
    An empty hash (first visit) lands on #home; "#explore" and anything unrecognised fall back
    to the places list, so old shared links keep working.                                     */
 function parse(hash) {
@@ -58,8 +58,6 @@ function parse(hash) {
       return { ...base, view: "guide" };
     case "saved":
       return { ...base, view: "saved" };
-    case "admin":
-      return { ...base, view: "admin" };
     case "detail":
     case "place": {
       let id = "";

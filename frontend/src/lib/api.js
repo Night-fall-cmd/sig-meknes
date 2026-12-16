@@ -1,5 +1,5 @@
 // Single place that talks to the FastAPI backend (through the Vite proxy: /api → backend).
-import { normalizePayload, normalizePlace } from "./places.js";
+import { normalizePayload } from "./places.js";
 
 export const API_BASE = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
 const PLACES_URL = import.meta.env.VITE_PLACES_ENDPOINT || `${API_BASE}/pois`;
@@ -58,64 +58,6 @@ async function request(url, { signal, timeout = 15000, ...init } = {}) {
 
 export async function getPlaces(signal) {
   return normalizePayload(await request(PLACES_URL, { signal }));
-}
-
-// --- Administration (SIG-12/13) : protégé par la clé X-API-Key (voir backend ADMIN_KEY) -----
-
-// A place form, as PoiIn on the backend: nom/categorie/latitude/longitude required,
-// the rest optional. `photos` is a single URL here, kept as a one-item list for the API.
-function placePayload(form) {
-  return {
-    nom: form.name.trim(),
-    categorie: form.category.trim(),
-    latitude: Number(form.latitude),
-    longitude: Number(form.longitude),
-    adresse: form.address?.trim() || null,
-    horaires: form.hours?.trim() || null,
-    description: form.description?.trim() || null,
-    photos: form.photo?.trim() ? [form.photo.trim()] : [],
-    source: form.source?.trim() || null,
-  };
-}
-
-export async function createPlace(form, adminKey, signal) {
-  const data = await request(PLACES_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-API-Key": adminKey },
-    body: JSON.stringify(placePayload(form)),
-    signal,
-  });
-  return normalizePlace(data);
-}
-
-export async function updatePlace(id, form, adminKey, signal) {
-  const data = await request(`${PLACES_URL}/${encodeURIComponent(id)}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json", "X-API-Key": adminKey },
-    body: JSON.stringify(placePayload(form)),
-    signal,
-  });
-  return normalizePlace(data);
-}
-
-// 204 No Content: bypasses request()'s res.json() since there is no body to parse.
-export async function deletePlace(id, adminKey, signal) {
-  const t = withTimeout(signal, 15000);
-  try {
-    const res = await fetch(`${PLACES_URL}/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-      headers: { "X-API-Key": adminKey },
-      signal: t.signal,
-    });
-    if (!res.ok) throw new ApiError(await detailOf(res), res.status);
-  } catch (e) {
-    if (e instanceof ApiError) throw e;
-    if (e?.name === "TimeoutError") throw new ApiError("Le serveur met trop de temps à répondre.", 504);
-    if (signal?.aborted) throw e;
-    throw new ApiError("Impossible de joindre le serveur. Vérifiez votre connexion.", 0);
-  } finally {
-    t.done();
-  }
 }
 
 // The backend routes one leg at a time (GET /route, driving only): fetch all legs in parallel
