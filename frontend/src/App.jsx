@@ -36,7 +36,7 @@ export default function App() {
   const { view, placeId, shared, navigate, back } = useHashRoute();
   const sheet = useSheet(isMobile);
   const { setSnap } = sheet;
-  const chat = useChat();
+  
 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState(ALL);
@@ -54,7 +54,7 @@ export default function App() {
   const [favIds, setFavIds, favErr] = useStorage("meknes:favorites:v2", [], validIds);
   const [stopIds, setStopIds, stopErr] = useStorage("meknes:stops:v2", [], validIds);
   const [trips, setTrips, tripErr] = useStorage("meknes:trips:v2", [], validTrips);
-
+  const chat = useChat(stopIds);
   /* ---------- toast + camera ---------- */
   const toastId = useRef(0);
   const notify = useCallback((text, action = null) => setToast({ id: ++toastId.current, text, action }), []);
@@ -91,7 +91,8 @@ export default function App() {
   /* ---------- itinerary ---------- */
   const originStop = useMemo(() => (useOrigin && origin ? { id: "me", name: "Ma position", ...origin } : null), [useOrigin, origin]);
   const routePoints = useMemo(() => (originStop ? [originStop, ...stops] : stops), [originStop, stops]);
-  const plan = useRoutePlan(routePoints);
+  const [travelMode, setTravelMode] = useState("walking");
+  const plan = useRoutePlan(routePoints, travelMode);
   const straightKm = useMemo(() => {
     if (routePoints.length < 2) return null;
     let km = 0;
@@ -301,8 +302,9 @@ export default function App() {
     notify("Itinéraire vidé.", { label: "Annuler", onClick: () => setStopIds(before) });
   }, [stopIds, setStopIds, notify]);
   const loadPreset = useCallback(
-    (list, label) => {
+    (list, label, mode) => {
       setStopIds(list.map((p) => p.id));
+      if (mode === "walking" || mode === "driving") setTravelMode(mode);
       notify(`« ${label} » chargé.`);
     },
     [setStopIds, notify],
@@ -378,7 +380,7 @@ export default function App() {
     search, filtered, filtersActive, resetFilters, category, chooseCategory, counts, selectedId: placeId,
     nearby, toggleNearby, setRadius, origin, locate, locating, distances,
     favorites, favSet, toggleSave,
-    stops, stopSet, originStop, plan, straightKm, useOrigin, setUseOrigin,
+    stops, stopSet, originStop, plan, straightKm, useOrigin, setUseOrigin, travelMode, setTravelMode,
     addStop, removeStop, moveStop: moveStopBy, clearStops, loadPreset,
     trips, saveTrip, loadTrip, removeTrip,
     chat, askGuide, share, shareRoute, notify,

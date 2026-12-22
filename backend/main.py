@@ -20,11 +20,14 @@ from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
+from itineraire import SCHEMA_GEMINI, repondre_itineraire, veut_itineraire
+
 # ---------------------------------------------------------------------------
 # Configuration (valeurs lues dans le fichier .env via Docker Compose)
 # ---------------------------------------------------------------------------
 DATABASE_URL = os.environ["DATABASE_URL"]
 OSRM_URL = os.environ.get("OSRM_URL", "http://osrm:5000").rstrip("/")
+OSRM_FOOT_URL = os.environ.get("OSRM_FOOT_URL", "http://osrm-foot:5000").rstrip("/")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://host.docker.internal:11434").rstrip("/")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "mistral")
 ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
@@ -44,7 +47,7 @@ ALLOWED_UPLOAD_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp":
 TAGS = [
     {"name": "Sites", "description": "Lecture et export des sites touristiques (GeoJSON)."},
     {"name": "Recherche", "description": "Recherche par texte, tolérante aux accents et aux fautes."},
-    {"name": "Itinéraire", "description": "Calcul d'itinéraire en voiture via OSRM."},
+    {"name": "Itinéraire", "description": "Calcul d'itinéraire en voiture ou à pied via OSRM."},
     {"name": "Chatbot", "description": "Guide virtuel : FAQ, puis Gemini ou Ollama avec le contexte des sites."},
     {"name": "Administration", "description": "Ajout, modification et suppression de sites. Nécessite une session administrateur Bearer."},
     {"name": "Système", "description": "Vérification de l'état de l'API."},
@@ -92,7 +95,8 @@ def lignes_poi() -> list[dict]:
     if time.time() - _CACHE_POI["t"] > _CACHE_DUREE_S:
         with connexion() as conn:
             _CACHE_POI["lignes"] = conn.execute(
-                "SELECT nom, categorie, adresse, horaires, description FROM poi").fetchall()
+                "SELECT id, nom, categorie, adresse, horaires, description, "
+                "ST_Y(geom) AS lat, ST_X(geom) AS lng FROM poi ORDER BY id").fetchall()
         _CACHE_POI["t"] = time.time()
     return _CACHE_POI["lignes"]
 
@@ -376,14 +380,18 @@ def itineraire(
     from_lng: float = Query(..., ge=-180, le=180, description="Longitude du départ"),
     to_lat: float = Query(..., ge=-90, le=90, description="Latitude de l'arrivée"),
     to_lng: float = Query(..., ge=-180, le=180, description="Longitude de l'arrivée"),
+    mode: Literal["driving", "walking"] = Query("driving", description="Mode de transport : driving ou walking"),
 ):
     """Renvoie la distance, la durée et le tracé (GeoJSON LineString, longitude en premier)."""
-    # OSRM attend : longitude,latitude
-    url = f"{OSRM_URL}/route/v1/driving/{from_lng},{from_lat};{to_lng},{to_lat}"
+    # OSRM attend : longitude,latitude. Un moteur (graphe) par mode : voiture et piéton.
+    base, profil = (OSRM_URL, "driving") if mode == "driving" else (OSRM_FOOT_URL, "foot")
+    url = f"{base}/route/v1/{profil}/{from_lng},{from_lat};{to_lng},{to_lat}"
     try:
         reponse = httpx.get(url, params={"overview": "full", "geometries": "geojson"}, timeout=10)
     except httpx.HTTPError:
-        raise HTTPException(503, "Service d'itinéraire indisponible. Réessayez plus tard.")
+        raise HTTPException(
+            503, f"Service d'itinéraire {'à pied' if mode == 'walking' else 'en voiture'} indisponible. Réessayez plus tard."
+        )
     donnees = reponse.json() if reponse.headers.get("content-type", "").startswith("application/json") else {}
     if reponse.status_code != 200 or donnees.get("code") != "Ok" or not donnees.get("routes"):
         raise HTTPException(404, "Aucun itinéraire trouvé entre ces deux points.")
@@ -394,6 +402,7 @@ def itineraire(
         "duree_s": round(route["duration"]),
         "duree_min": max(1, round(route["duration"] / 60)),
         "geometry": route["geometry"],
+        "mode": mode,
     }
 
 
@@ -416,6 +425,7 @@ class MessageChat(BaseModel):
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     historique: list[MessageChat] = Field(default=[], max_length=20)
+    itineraire_actuel: list[int] = Field(default=[], max_length=25)
 
 
 # --- FAQ (SIG-25) : réponses instantanées, sans appeler le modèle -----------
@@ -517,7 +527,7 @@ def contexte_poi(question: str, n: int = 4) -> str:
 
 
 # --- Fournisseurs de modèle --------------------------------------------------
-def appeler_gemini(systeme: str, historique: list, message: str) -> str:
+def appeler_gemini(systeme: str, historique: list, message: str, json_mode: bool = False) -> str:
     if not GEMINI_API_KEY:
         raise HTTPException(503, "Clé Gemini absente : ajoutez GEMINI_API_KEY dans .env.")
     contents = [{"role": "user" if m.role == "user" else "model",
@@ -526,11 +536,15 @@ def appeler_gemini(systeme: str, historique: list, message: str) -> str:
         contents.pop(0)
     contents.append({"role": "user", "parts": [{"text": message}]})
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+    gen_config: dict = {"maxOutputTokens": 1500 if json_mode else 800}
+    if json_mode:
+        gen_config["responseMimeType"] = "application/json"
+        gen_config["responseSchema"] = SCHEMA_GEMINI
     try:
         r = httpx.post(url, headers={"x-goog-api-key": GEMINI_API_KEY}, timeout=30, json={
             "systemInstruction": {"parts": [{"text": systeme}]},
             "contents": contents,
-            "generationConfig": {"maxOutputTokens": 800},
+            "generationConfig": gen_config,
         })
     except httpx.TimeoutException:
         raise HTTPException(504, "Le guide met trop de temps à répondre. Réessayez.")
@@ -542,7 +556,7 @@ def appeler_gemini(systeme: str, historique: list, message: str) -> str:
         raise HTTPException(502, "Le modèle n'a pas pu répondre (vérifiez la clé et le nom du modèle).")
     try:
         parts = r.json()["candidates"][0]["content"]["parts"]
-        texte = "".join(p.get("text", "") for p in parts).strip()
+        texte = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
     except (KeyError, IndexError):
         texte = ""
     if not texte:
@@ -550,15 +564,21 @@ def appeler_gemini(systeme: str, historique: list, message: str) -> str:
     return texte
 
 
-def appeler_ollama(systeme: str, historique: list, message: str) -> str:
+def appeler_ollama(systeme: str, historique: list, message: str, json_mode: bool = False) -> str:
     messages = [{"role": "system", "content": systeme}]
     messages += [m.model_dump() for m in historique[-6:]]
     messages.append({"role": "user", "content": message})
+    payload: dict = {
+        "model": OLLAMA_MODEL,
+        "messages": messages,
+        "stream": False,
+        "keep_alive": "30m",
+        "options": {"num_predict": 600 if json_mode else 300},
+    }
+    if json_mode:
+        payload["format"] = "json"
     try:
-        reponse = httpx.post(f"{OLLAMA_URL}/api/chat",
-                             json={"model": OLLAMA_MODEL, "messages": messages, "stream": False,
-                                   "keep_alive": "30m", "options": {"num_predict": 300}},
-                             timeout=120)
+        reponse = httpx.post(f"{OLLAMA_URL}/api/chat", json=payload, timeout=120)
     except httpx.TimeoutException:
         raise HTTPException(504, "Le guide met trop de temps à répondre. Réessayez.")
     except httpx.HTTPError:
@@ -571,10 +591,25 @@ def appeler_ollama(systeme: str, historique: list, message: str) -> str:
     return texte
 
 
+def appeler_llm(systeme: str, historique: list, message: str, json_mode: bool = False) -> tuple[str, str]:
+    if LLM_PROVIDER == "ollama":
+        return appeler_ollama(systeme, historique, message, json_mode), OLLAMA_MODEL
+    return appeler_gemini(systeme, historique, message, json_mode), GEMINI_MODEL
+
+
 @app.post("/chat", tags=["Chatbot"], summary="Poser une question au guide")
 def chat(demande: ChatIn):
-    """Répond via la FAQ si possible, sinon via le modèle (Gemini ou Ollama, selon LLM_PROVIDER)
+    """Répond via le générateur d'itinéraire, la FAQ ou le modèle (Gemini ou Ollama, selon LLM_PROVIDER)
     avec le contexte des sites de la base."""
+    if veut_itineraire(demande.message, bool(demande.itineraire_actuel)):
+        return repondre_itineraire(
+            demande.message,
+            demande.historique,
+            demande.itineraire_actuel,
+            lignes_poi(),
+            appeler_llm,
+            mock=CHAT_MOCK,
+        )
     faq = repondre_faq(demande.message)
     if faq:
         return {"reponse": faq, "modele": "faq"}
@@ -587,11 +622,8 @@ def chat(demande: ChatIn):
         systeme += ("\n\nLieux de notre base (utilise ces informations pour les détails, "
                     "sans rien inventer ; rappelle de vérifier les horaires) :\n" + ctx)
 
-    if LLM_PROVIDER == "ollama":
-        return {"reponse": appeler_ollama(systeme, demande.historique, demande.message),
-                "modele": OLLAMA_MODEL}
-    return {"reponse": appeler_gemini(systeme, demande.historique, demande.message),
-            "modele": GEMINI_MODEL}
+    texte, modele = appeler_llm(systeme, demande.historique, demande.message)
+    return {"reponse": texte, "modele": modele}
 
 
 # ---------------------------------------------------------------------------
@@ -620,9 +652,21 @@ def etat_llm() -> dict:
             "llm_etat": "clé présente" if GEMINI_API_KEY else "clé absente"}
 
 
+def etat_osrm() -> dict:
+    """Sonde rapide des deux moteurs d'itinéraire (ne bloque jamais /health plus de ~3 s)."""
+    etat = {}
+    for nom, base, profil in (("driving", OSRM_URL, "driving"), ("walking", OSRM_FOOT_URL, "foot")):
+        try:
+            r = httpx.get(f"{base}/nearest/v1/{profil}/-5.5646,33.8926", timeout=1.5)
+            etat[nom] = "ok" if r.status_code == 200 else "erreur"
+        except httpx.HTTPError:
+            etat[nom] = "indisponible"
+    return {"osrm": etat}
+
+
 @app.get("/health", tags=["Système"], summary="État de l'API et de la base")
 def sante():
-    llm = etat_llm()
+    llm = {**etat_llm(), **etat_osrm()}
     try:
         with connexion() as conn:
             version = conn.execute("SELECT PostGIS_Version() AS v").fetchone()["v"]

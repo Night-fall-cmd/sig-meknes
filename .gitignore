@@ -13,10 +13,15 @@ dist/
 build/
 
 # Données lourdes (à télécharger avec les scripts)
+
 data/osrm/
+data/osrm-foot/
 *.osm.pbf
 *.gguf
 data/*.zip
+
+
+
 
 # Éditeurs et système
 .vscode/

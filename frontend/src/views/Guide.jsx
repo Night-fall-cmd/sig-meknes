@@ -8,11 +8,14 @@ import "./views.css";
 
 const STARTERS = [
   "Que voir près de Bab Mansour ?",
-  "Où découvrir l’artisanat local ?",
+  "Compose-moi un parcours de 3 h dans la médina",
+  "Une journée à Meknès avec déjeuner",
   "Une balade en famille ?",
-  "Où manger dans la médina ?",
+  "Où découvrir l’artisanat local ?",
   "Comment aller à Volubilis ?",
 ];
+
+const short = (name) => name.replace(/\s*\(.*\)/, "");
 
 const Inline = ({ tokens }) =>
   tokens.map((t, i) =>
@@ -54,9 +57,41 @@ function Markdown({ text }) {
   });
 }
 
-function Message({ message, places, onOpen }) {
+// Parcours proposé par le guide : liste des étapes dans l'ordre + bouton qui le charge dans l'onglet
+// Itinéraire (étapes numérotées et tracé sur la carte, calculés par l'application comme pour un parcours manuel).
+function RouteCard({ route, byId, onDraw, onOpen }) {
+  const stops = route.stopIds.flatMap((id) => byId.get(id) ?? []);
+  if (stops.length < 2) return null;
+  return (
+    <section className="route-card" aria-label={`Parcours proposé : ${route.title}`}>
+      <header className="route-card__head">
+        <Icon name="route" size={18} />
+        <strong>{route.title}</strong>
+        <small>{stops.length} étapes</small>
+      </header>
+      <ol className="route-card__stops">
+        {stops.map((p, i) => (
+          <li key={p.id}>
+            <span className="route-card__num" aria-hidden="true">
+              {i + 1}
+            </span>
+            <button type="button" className="link" onClick={() => onOpen(p)}>
+              {short(p.name)}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <Button icon="route" onClick={() => onDraw(stops, route.title, route.mode)}>
+        Tracer sur la carte
+      </Button>
+    </section>
+  );
+}
+
+function Message({ message, places, byId, onOpen, onDraw }) {
+  // Un parcours affiche déjà ses étapes : pas besoin des pastilles « lieux cités » en plus.
   const mentions = useMemo(
-    () => (message.role === "assistant" ? mentionedPlaces(message.content, places) : []),
+    () => (message.role === "assistant" && !message.route ? mentionedPlaces(message.content, places) : []),
     [message, places],
   );
   return (
@@ -64,13 +99,14 @@ function Message({ message, places, onOpen }) {
       <div className="msg__bubble">
         {message.role === "assistant" ? <Markdown text={message.content} /> : <p>{message.content}</p>}
       </div>
+      {message.route ? <RouteCard route={message.route} byId={byId} onDraw={onDraw} onOpen={onOpen} /> : null}
       {mentions.length ? (
         <ul className="msg__places" aria-label="Lieux cités">
           {mentions.map((p) => (
             <li key={p.id}>
               <button type="button" onClick={() => onOpen(p)}>
                 <Icon name={metaOf(p.category).icon} size={14} strokeWidth={2.2} />
-                {p.name.replace(/\s*\(.*\)/, "")}
+                {short(p.name)}
               </button>
             </li>
           ))}
@@ -98,6 +134,12 @@ export default function Guide() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Charge les étapes dans l'itinéraire puis ouvre l'onglet : le tracé apparaît sur la carte.
+  const drawRoute = (stops, title, mode) => {
+    a.loadPreset(stops, title, mode);
+    a.navigate("route");
+  };
+
   return (
     <div className="view view--chat">
       <header className="view__head">
@@ -114,10 +156,12 @@ export default function Guide() {
 
       <div className="chat" role="log" aria-live="polite" aria-label="Conversation avec le guide">
         {chat.messages.length ? (
-          chat.messages.map((m, i) => <Message key={i} message={m} places={a.places} onOpen={a.openPlace} />)
+          chat.messages.map((m, i) => (
+            <Message key={i} message={m} places={a.places} byId={a.byId} onOpen={a.openPlace} onDraw={drawRoute} />
+          ))
         ) : (
           <div className="chat__empty">
-            <p>Idées de visites, contexte historique, où manger : posez votre question, ou partez d’une suggestion.</p>
+            <p>Idées de visites, contexte historique, où manger, ou un parcours sur mesure : posez votre question, ou partez d’une suggestion.</p>
             <ul className="starters">
               {STARTERS.map((q) => (
                 <li key={q}>

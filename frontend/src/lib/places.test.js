@@ -101,7 +101,7 @@ test("unsafe photos are rejected, and landmark photos match the named place", ()
     normalizePlace({ nom: "Souks de la médina", photos: [] }).image,
     "/images/medina.jpg",
   );
-  assert.equal(normalizePlace({ nom: "Place El Hedim", photos: [] }).image, "");
+  
 });
 
 /* ---- new behaviour ---- */

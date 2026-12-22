@@ -48,6 +48,15 @@ services:
       - ./data/osrm:/data
     restart: unless-stopped
 
+  osrm-foot:
+    image: osrm/osrm-backend
+    command: osrm-routed --algorithm mld /data/morocco-latest.osrm
+    ports:
+      - "5001:5000"
+    volumes:
+      - ./data/osrm-foot:/data
+    restart: unless-stopped
+
 
     
 

@@ -69,7 +69,11 @@ export function imageFor(p) {
   if (/bab mansour/.test(n)) return "/images/bab-mansour.jpg";
   if (/mausolee.*isma/.test(n)) return "/images/mausoleum.jpg";
   if (/^(la )?medina de meknes$|^souks de la medina$/.test(n)) return "/images/medina.jpg";
-  return "";
+  const slug = n
+    .replace(/\(.*?\)/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `/images/${slug}.jpg`;
 }
 
 export function safeUrl(v) {
@@ -391,7 +395,7 @@ export const ROUTE_PRESETS = [
     label: "Médina et souks",
     keys: ["place el hedim", "souks de la medina", "medersa bou inania", "grande mosquee de meknes", "mosquee nejjarine"],
   },
-  { id: "volubilis", label: "Volubilis et Moulay Idriss", keys: ["volubilis", "moulay idriss"] },
+  { id: "volubilis", label: "Volubilis et Moulay Idriss", keys: ["volubilis", "moulay idriss"], mode: "driving" },
 ];
 
 export function resolvePreset(preset, places) {

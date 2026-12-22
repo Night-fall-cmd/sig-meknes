@@ -60,9 +60,9 @@ export async function getPlaces(signal) {
   return normalizePayload(await request(PLACES_URL, { signal }));
 }
 
-// The backend routes one leg at a time (GET /route, driving only): fetch all legs in parallel
+// The backend routes one leg at a time (GET /route, `mode` = driving | walking): fetch all legs in parallel
 // and stitch the geometries. Distances are metres, durations seconds.
-export async function getRoute(points, signal) {
+export async function getRoute(points, signal, mode = "driving") {
   const legs = await Promise.all(
     points.slice(1).map((to, i) => {
       const from = points[i];
@@ -71,6 +71,7 @@ export async function getRoute(points, signal) {
         from_lng: from.longitude,
         to_lat: to.latitude,
         to_lng: to.longitude,
+        mode,
       });
       return request(`${API_BASE}/route?${qs}`, { signal, timeout: 20000 });
     }),
@@ -82,6 +83,7 @@ export async function getRoute(points, signal) {
       if (!last || last[0] !== lng || last[1] !== lat) coordinates.push([lng, lat]);
     }
   return {
+    mode,
     geometry: { type: "LineString", coordinates },
     distance: legs.reduce((sum, l) => sum + l.distance_m, 0),
     duration: legs.reduce((sum, l) => sum + l.duree_s, 0),
@@ -90,18 +92,30 @@ export async function getRoute(points, signal) {
 }
 
 // The backend keeps the last 6 turns and rejects messages above 2000 characters.
-export async function askGuide(message, history, signal) {
+// `currentRoute` : id des étapes de l'itinéraire en cours, pour les demandes de modification.
+// Renvoie { answer, route } ; `route` vaut null si le guide n'a pas proposé de parcours.
+export async function askGuide(message, history, signal, currentRoute = []) {
   const data = await request(CHAT_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       message,
       historique: history.slice(-6).map((m) => ({ role: m.role, content: String(m.content).slice(0, 2000) })),
+      itineraire_actuel: currentRoute.slice(0, 25),
     }),
     signal,
     timeout: 130000,
   });
   const answer = typeof data?.reponse === "string" ? data.reponse.trim() : "";
   if (!answer) throw new ApiError("Le guide n’a pas pu répondre. Réessayez.", 502);
-  return answer;
+  const steps = Array.isArray(data?.itineraire?.etapes) ? data.itineraire.etapes : [];
+  const route =
+    steps.length >= 2
+      ? {
+          title: data.itineraire.titre || "Parcours proposé",
+          stopIds: steps.map((s) => String(s.id)),
+          mode: ["walking", "driving"].includes(data.itineraire.mode) ? data.itineraire.mode : undefined,
+        }
+      : null;
+  return { answer, route };
 }

@@ -307,6 +307,41 @@
 .switch input:disabled + .switch__track {
   opacity: 0.5;
 }
+.mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+.mode button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: calc(var(--r-md) - 4px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.mode button:hover {
+  background: var(--surface);
+}
+.mode button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.mode button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
 .stops {
   display: grid;
 }
@@ -734,4 +769,66 @@
 }
 .home__contacts .link {
   font-weight: 600;
+}
+
+
+/* ---------- parcours proposé par le guide (à coller à la fin de views.css) ---------- */
+.route-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.route-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary);
+}
+.route-card__head svg {
+  flex: none;
+}
+.route-card__head strong {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font: 600 1.25rem/1.15 var(--font-display);
+}
+.route-card__head small {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.route-card__stops {
+  display: grid;
+  gap: 2px;
+}
+.route-card__stops li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* mêmes pastilles dorées que les étapes numérotées de la carte et de l'onglet Itinéraire */
+.route-card__num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #e5bb6a;
+  color: #2a1c00;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.route-card__stops .link {
+  min-height: 36px;
+  color: var(--text);
+  text-decoration-color: color-mix(in srgb, var(--text) 25%, transparent);
+}
+.route-card .btn {
+  width: 100%;
 }

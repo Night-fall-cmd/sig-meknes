@@ -3,8 +3,8 @@ import { getRoute } from "../lib/api.js";
 
 const IDLE = { status: "idle", route: null, error: "" };
 
-// Computes the driving route whenever the points change (debounced, previous request aborted).
-export function useRoutePlan(points) {
+// Computes the route (driving or walking) whenever the points or the mode change (debounced, previous request aborted).
+export function useRoutePlan(points, mode = "driving") {
   const [state, setState] = useState(IDLE);
   const [attempt, setAttempt] = useState(0);
   const key = points.map((p) => `${p.latitude},${p.longitude}`).join("|");
@@ -17,7 +17,7 @@ export function useRoutePlan(points) {
     setState({ status: "loading", route: null, error: "" });
     const timer = setTimeout(async () => {
       try {
-        const route = await getRoute(points, c.signal);
+        const route = await getRoute(points, c.signal, mode);
         if (!c.signal.aborted) setState({ status: "ready", route, error: "" });
       } catch (e) {
         if (c.signal.aborted) return;
@@ -30,6 +30,6 @@ export function useRoutePlan(points) {
     };
     // `key` captures every coordinate; `points` itself changes identity on each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, attempt]);
+  }, [key, mode, attempt]);
   return { ...state, retry: () => setAttempt((n) => n + 1) };
 }

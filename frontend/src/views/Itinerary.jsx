@@ -14,10 +14,28 @@ function Stat({ label, value }) {
   );
 }
 
-function Leg({ leg }) {
+const MODES = [
+  { id: "walking", label: "À pied", icon: "walk" },
+  { id: "driving", label: "Voiture", icon: "car" },
+];
+
+function ModePicker({ value, onChange }) {
+  return (
+    <div className="mode" role="group" aria-label="Mode de déplacement">
+      {MODES.map((m) => (
+        <button key={m.id} type="button" aria-pressed={value === m.id} onClick={() => onChange(m.id)}>
+          <Icon name={m.icon} size={18} />
+          {m.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Leg({ leg, mode }) {
   return (
     <span className="leg">
-      <Icon name="car" size={14} />
+      <Icon name={mode === "walking" ? "walk" : "car"} size={14} />
       {formatDistance(leg.distance / 1000)}
       <span className="leg__sep" aria-hidden="true" />
       <Icon name="clock" size={14} />
@@ -36,7 +54,7 @@ function Presets({ places, onPick }) {
           if (stops.length < 2) return null;
           return (
             <li key={preset.id}>
-              <button type="button" onClick={() => onPick(stops, preset.label)}>
+              <button type="button" onClick={() => onPick(stops, preset.label, preset.mode)}>
                 <strong>{preset.label}</strong>
                 <small>{stops.length} étapes : {stops.slice(0, 3).map((s) => s.name.replace(/\s*\(.*\)/, "")).join(", ")}…</small>
               </button>
@@ -53,7 +71,9 @@ export default function Itinerary() {
   const [query, setQuery] = useState("");
   const { plan, stops, originStop } = a;
   const candidates = useMemo(() => a.places.filter((p) => !a.stopSet.has(p.id)), [a.places, a.stopSet]);
-  const mapsUrl = googleMapsUrl(originStop ? [originStop, ...stops] : stops);
+  const mode = plan.route?.mode ?? a.travelMode; // the mode the displayed route was computed with
+  const onFoot = mode === "walking";
+  const mapsUrl = googleMapsUrl(originStop ? [originStop, ...stops] : stops, a.travelMode);
   const legOffset = originStop ? 0 : 1; // leg i joins point i and i+1 of the routed list
   const legFor = (stopIndex) => plan.route?.legs?.[stopIndex - legOffset];
   const middle = Math.max(0, stops.length + (originStop ? 1 : 0) - 2);
@@ -93,6 +113,8 @@ export default function Itinerary() {
         <span>Partir de ma position</span>
       </label>
 
+      <ModePicker value={a.travelMode} onChange={a.setTravelMode} />
+
       {stops.length ? (
         <ol className="stops">
           {originStop ? (
@@ -117,7 +139,7 @@ export default function Itinerary() {
                   <button type="button" className="link link--strong" onClick={() => a.openPlace(p)}>
                     {p.name}
                   </button>
-                  {leg ? <Leg leg={leg} /> : <small>{i === 0 && !originStop ? "Départ" : p.address || "Meknès"}</small>}
+                  {leg ? <Leg leg={leg} mode={mode} /> : <small>{i === 0 && !originStop ? "Départ" : p.address || "Meknès"}</small>}
                 </div>
                 <div className="stop__ctrl">
                   <IconButton compact name="arrowUp" label={`Monter ${p.name}`} disabled={i === 0} onClick={() => a.moveStop(i, -1)} />
@@ -145,9 +167,11 @@ export default function Itinerary() {
         <section className="summary" aria-label="Résumé du trajet">
           <dl className="stats">
             <Stat label="Distance" value={formatDistance(plan.route.distance / 1000)} />
-            <Stat label="Durée en voiture" value={formatDuration(plan.route.duration)} />
+            <Stat label={onFoot ? "Durée à pied" : "Durée en voiture"} value={formatDuration(plan.route.duration)} />
           </dl>
-          <p className="hint">Hors temps de visite. Le tracé suit les routes carrossables.</p>
+          <p className="hint">
+            Hors temps de visite. {onFoot ? "Le tracé suit les ruelles et chemins piétons." : "Le tracé suit les routes carrossables."}
+          </p>
         </section>
       ) : null}
 
@@ -165,8 +189,8 @@ export default function Itinerary() {
       {mapsUrl ? (
         <div className="walk">
           <a className="btn btn--secondary" href={mapsUrl} target="_blank" rel="noopener noreferrer">
-            <Icon name="walk" size={18} />
-            Ouvrir à pied dans Google Maps
+            <Icon name={a.travelMode === "walking" ? "walk" : "car"} size={18} />
+            {a.travelMode === "walking" ? "Ouvrir à pied dans Google Maps" : "Ouvrir en voiture dans Google Maps"}
             <Icon name="external" size={16} />
           </a>
           {middle > 3 ? <p className="hint">Sur mobile, Google Maps peut ne garder que 3 étapes intermédiaires.</p> : null}

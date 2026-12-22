@@ -1,8 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 import { askGuide } from "../lib/api.js";
 
+const toIds = (ids) => ids.map(Number).filter(Number.isInteger);
+
 // Conversation lives in App (not in the view) so switching tabs never loses it.
-export function useChat() {
+// `currentStopIds` = étapes de l'onglet Itinéraire. Le guide s'en sert pour les demandes du type
+// « ajoute un restaurant », sauf si un parcours a déjà été proposé dans la conversation : c'est alors lui qui sert.
+export function useChat(currentStopIds = []) {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState({ busy: false, error: "" });
@@ -19,16 +23,18 @@ export function useChat() {
       const c = new AbortController();
       controller.current = c;
       try {
-        const answer = await askGuide(question, history, c.signal);
+        const lastRoute = [...history].reverse().find((m) => m.route)?.route;
+        const context = toIds(lastRoute ? lastRoute.stopIds : currentStopIds);
+        const { answer, route } = await askGuide(question, history, c.signal, context);
         if (c.signal.aborted) return;
-        setMessages((m) => [...m, { role: "assistant", content: answer }]);
+        setMessages((m) => [...m, { role: "assistant", content: answer, route }]);
         setStatus({ busy: false, error: "" });
       } catch (e) {
         if (c.signal.aborted) return;
         setStatus({ busy: false, error: e?.message || "Le guide ne répond pas." });
       }
     },
-    [draft, messages, status.busy],
+    [draft, messages, status.busy, currentStopIds],
   );
 
   const retry = useCallback(() => {
